@@ -49,19 +49,21 @@ export const ClassRegister: React.FC = () => {
   const { teacherSubjectData, semester_subject_id } = useTeacherSubject();
   const location = useLocation();
   const { tab } = useParams<{ tab?: string }>();
-  const groupIds = useMemo(
-    () => (teacherSubjectData?.groups ?? []).map(({ id }) => id),
+  const groupOptions = useMemo(
+    () => (teacherSubjectData?.groups ?? []).map(({ id, name }) => ({ value: id, label: name })),
     [teacherSubjectData?.groups],
   );
-  // The tab mounts lazily on first visit, so the URL at mount time is the one
-  // that opened it (e.g. the link from a Student Record on the Students tab).
-  const [initialGroupId] = useState(() => resolveGroupId(location.search, groupIds));
-  const [dynamicCols, setDynamicCols] = useState<ProColumns<ClassRegisterTableItem>[]>([]);
-  const [selectedGroupName, setSelectedGroupName] = useState(
-    teacherSubjectData?.groups?.find(({ id }) => id === initialGroupId)?.name,
+  const groupIds = useMemo(() => groupOptions.map(({ value }) => value), [groupOptions]);
+  // Group whose data the table shows (before the first load: the one it is
+  // loading). The tab mounts lazily on first visit, so the URL at mount time is
+  // the one that opened it (e.g. the link from a Student Record).
+  const [selectedGroupId, setSelectedGroupId] = useState(() =>
+    resolveGroupId(location.search, groupIds),
   );
-  // Group whose data the table currently shows; undefined until the first load.
-  const [selectedGroupId, setSelectedGroupId] = useState<number>();
+  // Snapshot for the search form's initial value, which must stay fixed after mount.
+  const initialGroupId = useRef(selectedGroupId).current;
+  const selectedGroupName = groupOptions.find(({ value }) => value === selectedGroupId)?.label;
+  const [dynamicCols, setDynamicCols] = useState<ProColumns<ClassRegisterTableItem>[]>([]);
   const formRef = useRef<ProFormInstance>();
   const [userModalData, setUserModalData] = useState<{
     userName: string;
@@ -137,11 +139,6 @@ export const ClassRegister: React.FC = () => {
       actionRef.current?.reload();
     });
   };
-
-  const groupOptions = useMemo(
-    () => (teacherSubjectData?.groups ?? []).map(({ id, name }) => ({ value: id, label: name })),
-    [teacherSubjectData?.groups],
-  );
 
   // Keeps the URL's `group_id` and the shown group in step. The tab stays mounted
   // after its first visit, so both directions are needed: a navigation that brings
@@ -292,7 +289,6 @@ export const ClassRegister: React.FC = () => {
 
               return { data: [], total: 0, success: false };
             }
-            setSelectedGroupName(selectedGroup.label);
             setSelectedGroupId(selectedGroup.value);
 
             /* Group-wide source of truth for the bulk "mark group" summary row:
