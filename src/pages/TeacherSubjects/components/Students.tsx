@@ -9,7 +9,7 @@ import { FormattedMessage, Link } from 'umi';
 import AutoSearchProTable from '@/components/AutoSearchProTable';
 import { allStudentsAndGroups as fetchAllStudentsAndGroups } from '@/services/escola-lms/student_user_groups';
 import { useTeacherSubject } from '../context';
-import { classRegisterPath } from './ClassRegister/helpers';
+import { classRegisterPath, hasClassRegister } from './ClassRegister/helpers';
 import { CreateTeamsChatButton } from './CreateTeamsChatButton';
 import { TEACHER_SUBJECTS_PAGE_SIZE } from './consts';
 
@@ -20,6 +20,7 @@ interface TableDataProps {
   first_name: string;
   last_name: string;
   email: string;
+  has_class_register: boolean;
 }
 
 interface TableParams {
@@ -68,6 +69,8 @@ const getTableData = (
   studentUserGroups.reduce<TableDataProps[]>((acc, curr) => {
     if (!curr?.users) return acc;
 
+    // A fact about the Subject Group, so work it out once for all its Student Records.
+    const groupHasClassRegister = hasClassRegister(curr.id, finalGrades);
     const userTable = curr.users.reduce<TableDataProps[]>((innerAcc, currentUser) => {
       const studentInFinalGrades = finalGrades.some((grade) => grade.user.id === currentUser.id);
 
@@ -82,6 +85,7 @@ const getTableData = (
               first_name: currentUser.first_name,
               last_name: currentUser.last_name,
               email: currentUser.email,
+              has_class_register: groupHasClassRegister,
             },
           ];
     }, []);
@@ -154,23 +158,42 @@ export const Students: React.FC = () => {
           title: <FormattedMessage id="class-register" defaultMessage="Class register" />,
           dataIndex: 'classRegisterLink',
           valueType: 'option',
-          render: (_n, record) =>
-            semester_subject_id === null
-              ? []
-              : [
-                  <Link
-                    key="classRegister"
-                    to={classRegisterPath(semester_subject_id, record.group_id)}
-                  >
-                    <Tooltip
-                      title={
-                        <FormattedMessage id="class-register" defaultMessage="Class register" />
-                      }
-                    >
-                      <Button type="primary" icon={<ReadOutlined />} />
-                    </Tooltip>
-                  </Link>,
-                ],
+          render: (_n, record) => {
+            if (semester_subject_id === null) return [];
+            const button = (
+              <Tooltip
+                title={
+                  record.has_class_register ? (
+                    <FormattedMessage id="class-register" defaultMessage="Class register" />
+                  ) : (
+                    <FormattedMessage
+                      id="classRegisterUnavailable"
+                      defaultMessage="This group has no class register (no final grades)"
+                    />
+                  )
+                }
+              >
+                <Button
+                  type="primary"
+                  icon={<ReadOutlined />}
+                  disabled={!record.has_class_register}
+                />
+              </Tooltip>
+            );
+            // Only an enabled button links: a disabled one inside a Link would still navigate.
+            return [
+              record.has_class_register ? (
+                <Link
+                  key="classRegister"
+                  to={classRegisterPath(semester_subject_id, record.group_id)}
+                >
+                  {button}
+                </Link>
+              ) : (
+                <React.Fragment key="classRegister">{button}</React.Fragment>
+              ),
+            ];
+          },
         },
       ]}
     />

@@ -31,7 +31,13 @@ import {
   getWeightedAverage,
 } from '../FinalGradesDetails/utils';
 import { TEACHER_SUBJECTS_PAGE_SIZE } from '../consts';
-import { buildGroupSearch, isFrozenAttendance, parseGroupId, resolveGroupId } from './helpers';
+import {
+  buildGroupSearch,
+  hasClassRegister,
+  isFrozenAttendance,
+  parseGroupId,
+  resolveGroupId,
+} from './helpers';
 import type { ClassRegisterTableItem } from './types';
 import {
   getAttendanceCols,
@@ -242,7 +248,7 @@ export const ClassRegister: React.FC = () => {
             const selectedGroup = groupOptions.find(({ value }) => value === group_id);
             if (
               !finalGradesRes.success ||
-              finalGradesRes.data[0] === undefined ||
+              !hasClassRegister(group_id, finalGradesRes.data) ||
               semester_subject_id === null
             ) {
               message.error(

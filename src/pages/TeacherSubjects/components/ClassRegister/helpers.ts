@@ -70,3 +70,9 @@ export const buildGroupSearch = (currentSearch: string, groupId: number): string
 // Link to the Class Register of a Student Record's Subject Group.
 export const classRegisterPath = (semesterSubjectId: number, groupId: number): string =>
   `/teacher/subjects/${semesterSubjectId}/class-register?${GROUP_ID_PARAM}=${groupId}`;
+
+// A Subject Group has a Class Register only when it has final-grade rows: the
+// register takes the tutor and grade scale from them. Groups without grades
+// (e.g. consultations) have none.
+export const hasClassRegister = (groupId: number, finalGrades: API.FinalGradeItem[]): boolean =>
+  finalGrades.some((finalGrade) => finalGrade.group_id === groupId);

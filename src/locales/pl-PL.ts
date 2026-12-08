@@ -834,6 +834,7 @@ export default {
   proposed_grade: 'Proponowana ocena (uwzględnia tylko oceny z wagą)',
   weighted_average: 'Średnia ważona',
   groupDataMissing: 'Brak danych dla grupy {group_name}',
+  classRegisterUnavailable: 'Ta grupa nie ma dziennika (brak ocen końcowych)',
   file_downloaded: 'Pobrano plik',
   file_downloaded_error: 'Nie udało się pobrać pliku',
   present: 'Obecny',

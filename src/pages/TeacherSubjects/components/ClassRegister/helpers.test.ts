@@ -6,6 +6,7 @@ import {
   classRegisterPath,
   examTitleMessageId,
   getScheduleAttendanceHeaderState,
+  hasClassRegister,
   isFrozenAttendance,
   isGroupStudent,
   isPercentExam,
@@ -182,5 +183,18 @@ describe('buildGroupSearch', () => {
 describe('classRegisterPath', () => {
   it('links to the Class Register of the given Subject Group', () => {
     expect(classRegisterPath(2155, 42)).toBe('/teacher/subjects/2155/class-register?group_id=42');
+  });
+});
+
+describe('hasClassRegister', () => {
+  const finalGradeRow = (groupId: number) => ({ group_id: groupId } as API.FinalGradeItem);
+
+  it('is true when the Subject Group has final-grade rows', () => {
+    expect(hasClassRegister(10, [finalGradeRow(20), finalGradeRow(10)])).toBe(true);
+  });
+
+  it('is false when the Subject Group has none (e.g. a consultations group)', () => {
+    expect(hasClassRegister(10, [finalGradeRow(20)])).toBe(false);
+    expect(hasClassRegister(10, [])).toBe(false);
   });
 });
