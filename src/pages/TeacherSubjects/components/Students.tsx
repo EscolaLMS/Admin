@@ -160,7 +160,7 @@ export const Students: React.FC = () => {
               : [
                   <Link
                     key="classRegister"
-                    to={classRegisterPath(semester_subject_id, record.group_id, record.user_id)}
+                    to={classRegisterPath(semester_subject_id, record.group_id)}
                   >
                     <Tooltip
                       title={

@@ -31,16 +31,7 @@ import {
   getWeightedAverage,
 } from '../FinalGradesDetails/utils';
 import { TEACHER_SUBJECTS_PAGE_SIZE } from '../consts';
-import {
-  buildGroupSearch,
-  dropUserIdSearch,
-  getRowPage,
-  isFrozenAttendance,
-  parseGroupId,
-  parseUserId,
-  resolveGroupId,
-} from './helpers';
-import styles from './index.less';
+import { buildGroupSearch, isFrozenAttendance, parseGroupId, resolveGroupId } from './helpers';
 import type { ClassRegisterTableItem } from './types';
 import {
   getAttendanceCols,
@@ -53,9 +44,6 @@ import {
   getStudentFinalGrades,
   isGroupStudent,
 } from './utils';
-
-// How long the Student Record a link scrolled to stays highlighted.
-const HIGHLIGHT_DURATION_MS = 3000;
 
 export const ClassRegister: React.FC = () => {
   const { teacherSubjectData, semester_subject_id } = useTeacherSubject();
@@ -75,13 +63,6 @@ export const ClassRegister: React.FC = () => {
   // Group whose data the table currently shows; undefined until the first load.
   const [selectedGroupId, setSelectedGroupId] = useState<number>();
   const formRef = useRef<ProFormInstance>();
-  // Student Record to bring into view once the register next loads (from a
-  // Student Record link's `user_id`); cleared once handled.
-  const scrollTargetRef = useRef(parseUserId(location.search));
-  const [highlightedUserId, setHighlightedUserId] = useState<number>();
-  const tableWrapperRef = useRef<HTMLDivElement>(null);
-  // New object per request so the same student can be scrolled to twice.
-  const [scrollRequest, setScrollRequest] = useState<{ userId: number }>();
   const [userModalData, setUserModalData] = useState<{
     userName: string;
     userId: number;
@@ -175,15 +156,8 @@ export const ClassRegister: React.FC = () => {
     if (!isActiveTab || selectedGroupId === undefined) return;
 
     const urlGroupId = parseGroupId(location.search, groupIds);
-    const urlUserId = parseUserId(location.search);
-    if (
-      searchChanged &&
-      urlGroupId !== undefined &&
-      (urlGroupId !== selectedGroupId || urlUserId !== undefined)
-    ) {
-      // A link opens the whole Subject Group, so drop any leftover name search;
-      // reload even for the shown group when it names a student to scroll to.
-      scrollTargetRef.current = urlUserId;
+    if (searchChanged && urlGroupId !== undefined && urlGroupId !== selectedGroupId) {
+      // A link opens the whole Subject Group, so drop any leftover name search.
       formRef.current?.setFieldsValue({ group_id: urlGroupId, full_name: undefined });
       formRef.current?.submit();
       return;
@@ -195,51 +169,6 @@ export const ClassRegister: React.FC = () => {
       });
     }
   }, [isActiveTab, location.pathname, location.search, selectedGroupId, groupIds]);
-
-  // Runs after the render that put the loaded rows (and the student's page) on
-  // screen, so the row element exists by now.
-  useEffect(() => {
-    if (!scrollRequest) return undefined;
-    setHighlightedUserId(scrollRequest.userId);
-    tableWrapperRef.current
-      ?.querySelector(`tr[data-row-key="${scrollRequest.userId}"]`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const timeout = setTimeout(() => setHighlightedUserId(undefined), HIGHLIGHT_DURATION_MS);
-    return () => clearTimeout(timeout);
-  }, [scrollRequest]);
-
-  // Takes the pending Student Record to scroll to (if any) and drops its
-  // `user_id` from the URL, so a refresh or a later load doesn't scroll again.
-  const takeScrollTarget = (): number | undefined => {
-    const userId = scrollTargetRef.current;
-    if (userId === undefined) return undefined;
-    scrollTargetRef.current = undefined;
-    history.replace({
-      pathname: history.location.pathname,
-      search: dropUserIdSearch(history.location.search),
-    });
-    return userId;
-  };
-
-  // The register loads the whole group and pages it on the client, so the
-  // Student Record's page is known here.
-  const scrollToTargetOnLoad = (rows: ClassRegisterTableItem[]) => {
-    const userId = takeScrollTarget();
-    if (userId === undefined) return;
-
-    const pageSize = actionRef.current?.pageInfo?.pageSize ?? TEACHER_SUBJECTS_PAGE_SIZE;
-    const page = getRowPage(
-      rows.map(({ id }) => id),
-      userId,
-      pageSize,
-    );
-    if (page === undefined) return;
-    // Pass the total too: setPageInfo merges into the pageInfo of the previous
-    // load, and a stale (smaller) total from another group would make antd
-    // clamp the page so the row never renders.
-    actionRef.current?.setPageInfo?.({ current: page, total: rows.length });
-    setScrollRequest({ userId });
-  };
 
   const columns: ProColumns<ClassRegisterTableItem>[] = useMemo(
     () => [
@@ -302,223 +231,217 @@ export const ClassRegister: React.FC = () => {
           }}
         />
       )}
-      {/* Wrapper only scopes the scroll-into-view row lookup to this table. */}
-      <div ref={tableWrapperRef}>
-        {/* Lock the whole table while a bulk toggle + reload runs: the mask sets
+      {/* Lock the whole table while a bulk toggle + reload runs: the mask sets
           pointer-events:none on the content, so no per-student write can race
           the bulk write. */}
-        <Spin spinning={togglingScheduleId !== null}>
-          <AutoSearchProTable<ClassRegisterTableItem>
-            sticky
-            className="table-standalone"
-            rowClassName={({ id }) => (id === highlightedUserId ? styles.highlightedRow : '')}
-            onLoad={scrollToTargetOnLoad}
-            formRef={formRef}
-            form={{ initialValues: { group_id: initialGroupId } }}
-            request={async ({ group_id = initialGroupId, full_name = '' }) => {
-              const finalGradesRes = await fetchGroupFinalGrades([group_id]);
-              const selectedGroup = groupOptions.find(({ value }) => value === group_id);
-              if (
-                !finalGradesRes.success ||
-                finalGradesRes.data[0] === undefined ||
-                semester_subject_id === null
-              ) {
-                message.error(
-                  intl.formatMessage(
-                    { id: 'groupDataMissing' },
-                    { group_name: selectedGroup?.label },
-                  ),
-                );
+      <Spin spinning={togglingScheduleId !== null}>
+        <AutoSearchProTable<ClassRegisterTableItem>
+          sticky
+          className="table-standalone"
+          formRef={formRef}
+          form={{ initialValues: { group_id: initialGroupId } }}
+          request={async ({ group_id = initialGroupId, full_name = '' }) => {
+            const finalGradesRes = await fetchGroupFinalGrades([group_id]);
+            const selectedGroup = groupOptions.find(({ value }) => value === group_id);
+            if (
+              !finalGradesRes.success ||
+              finalGradesRes.data[0] === undefined ||
+              semester_subject_id === null
+            ) {
+              message.error(
+                intl.formatMessage(
+                  { id: 'groupDataMissing' },
+                  { group_name: selectedGroup?.label },
+                ),
+              );
 
-                takeScrollTarget();
-                return { data: [], total: 0, success: false };
-              }
+              return { data: [], total: 0, success: false };
+            }
 
-              const [
-                studentUserGroupRes,
-                groupAttendanceScheduleRes,
-                examsRes,
-                tutorGradesRes,
-                gradeTermsRes,
-                subjectGradeScalesRes,
-              ] = await Promise.all([
-                fetchStudentUserGroup(group_id),
-                fetchGroupAttendanceSchedule(group_id),
-                fetchExams({ group_id, per_page: -1 }),
-                fetchSubjectTutorGrades(semester_subject_id, finalGradesRes.data?.[0]?.tutor_id),
-                fetchGradeTerms(),
-                fetchSubjectGradeScales(finalGradesRes.data?.[0]?.s_subject_scale_form_id),
-              ]);
+            const [
+              studentUserGroupRes,
+              groupAttendanceScheduleRes,
+              examsRes,
+              tutorGradesRes,
+              gradeTermsRes,
+              subjectGradeScalesRes,
+            ] = await Promise.all([
+              fetchStudentUserGroup(group_id),
+              fetchGroupAttendanceSchedule(group_id),
+              fetchExams({ group_id, per_page: -1 }),
+              fetchSubjectTutorGrades(semester_subject_id, finalGradesRes.data?.[0]?.tutor_id),
+              fetchGradeTerms(),
+              fetchSubjectGradeScales(finalGradesRes.data?.[0]?.s_subject_scale_form_id),
+            ]);
 
-              if (
-                !studentUserGroupRes.success ||
-                !groupAttendanceScheduleRes.success ||
-                !examsRes.success ||
-                !tutorGradesRes.success ||
-                !gradeTermsRes.success ||
-                !subjectGradeScalesRes.success ||
-                !selectedGroup
-              ) {
-                message.error(
-                  intl.formatMessage(
-                    { id: 'groupDataMissing' },
-                    { group_name: selectedGroup?.label },
-                  ),
-                );
+            if (
+              !studentUserGroupRes.success ||
+              !groupAttendanceScheduleRes.success ||
+              !examsRes.success ||
+              !tutorGradesRes.success ||
+              !gradeTermsRes.success ||
+              !subjectGradeScalesRes.success ||
+              !selectedGroup
+            ) {
+              message.error(
+                intl.formatMessage(
+                  { id: 'groupDataMissing' },
+                  { group_name: selectedGroup?.label },
+                ),
+              );
 
-                takeScrollTarget();
-                return { data: [], total: 0, success: false };
-              }
-              setSelectedGroupName(selectedGroup.label);
-              setSelectedGroupId(selectedGroup.value);
+              return { data: [], total: 0, success: false };
+            }
+            setSelectedGroupName(selectedGroup.label);
+            setSelectedGroupId(selectedGroup.value);
 
-              /* Group-wide source of truth for the bulk "mark group" summary row:
+            /* Group-wide source of truth for the bulk "mark group" summary row:
              the full roster (teacher-filtered, but independent of the name
              search) plus the current attendance value per schedule/student. */
-              const groupStudents = studentUserGroupRes.data.users.filter(
-                ({ id, academic_teacher_id }) =>
-                  isGroupStudent(academic_teacher_id, id, finalGradesRes.data),
-              );
-              setGroupStudentIds(groupStudents.map(({ id }) => id));
-              setAttendanceBySchedule(
-                groupAttendanceScheduleRes.data.reduce<
-                  Record<number, Record<number, API.AttendanceValue>>
-                >((acc, schedule) => {
-                  acc[schedule.id] = schedule.attendances.reduce<
-                    Record<number, API.AttendanceValue>
-                  >((map, { user_id, value }) => {
+            const groupStudents = studentUserGroupRes.data.users.filter(
+              ({ id, academic_teacher_id }) =>
+                isGroupStudent(academic_teacher_id, id, finalGradesRes.data),
+            );
+            setGroupStudentIds(groupStudents.map(({ id }) => id));
+            setAttendanceBySchedule(
+              groupAttendanceScheduleRes.data.reduce<
+                Record<number, Record<number, API.AttendanceValue>>
+              >((acc, schedule) => {
+                acc[schedule.id] = schedule.attendances.reduce<Record<number, API.AttendanceValue>>(
+                  (map, { user_id, value }) => {
                     map[user_id] = value;
                     return map;
-                  }, {});
-                  return acc;
-                }, {}),
-              );
-
-              /* COLS */
-              const attendanceCols = getAttendanceCols({
-                groupAttendanceSchedule: groupAttendanceScheduleRes.data,
-                handleDeleteColumn,
-                scheduleDeletePermission:
-                  checkPermission(PERMISSIONS.PCGSchedulesDelete) ||
-                  checkPermission(PERMISSIONS.PCGSchedulesDeleteOwn),
-                onAttendanceChange: handleAttendanceChange,
-              });
-              const examsCols = getExamsCols(examsRes.data);
-              const finalGradeCols = getFinalGradesCols(
-                gradeTermsRes.data,
-                subjectGradeScalesRes.data,
-              );
-
-              setDynamicCols([
-                attendanceCols,
-                examsCols,
-                finalGradeCols,
-                {
-                  title: <FormattedMessage id="weighted_average" />,
-                  hideInSearch: true,
-                  dataIndex: 'weighted_average',
-                  align: 'center',
-                  width: 100,
-                },
-                {
-                  title: <FormattedMessage id="proposed_grade" />,
-                  hideInSearch: true,
-                  dataIndex: 'proposed_grade',
-                  align: 'center',
-                  width: 100,
-                },
-              ]);
-
-              const data = studentUserGroupRes.data.users
-                .reduce<ClassRegisterTableItem[]>(
-                  (acc, { id, academic_teacher_id, first_name, last_name }) => {
-                    const studentFullName = `${last_name} ${first_name}`;
-
-                    if (
-                      !isGroupStudent(academic_teacher_id, id, finalGradesRes.data) ||
-                      !studentFullName.toLowerCase().includes(full_name.toLowerCase())
-                    )
-                      return acc;
-
-                    const studentAttendances = getStudentAttendances(
-                      groupAttendanceScheduleRes.data,
-                      id,
-                    );
-
-                    const studentExams = getStudentExamsFromExams(examsRes.data, id);
-
-                    const studentFinalGrades = getStudentFinalGrades(finalGradesRes.data, id);
-
-                    const tutorScales =
-                      getScalesBySubjectScaleFormId(
-                        studentFinalGrades?.s_subject_scale_form_id ?? 0,
-                        tutorGradesRes.data.grade_scale ?? [],
-                      ) ?? [];
-
-                    const proposed_grade = getProposedGrade(studentExams, tutorScales);
-
-                    const weighted_average = getWeightedAverage(studentExams);
-
-                    const studentExamResults = getStudentExamResults(studentExams);
-
-                    const finalGrades = getFinalGrades(studentFinalGrades);
-
-                    return [
-                      ...acc,
-                      {
-                        id,
-                        full_name: studentFullName,
-                        ...studentAttendances,
-                        ...studentExamResults,
-                        ...finalGrades,
-                        weighted_average,
-                        proposed_grade,
-                        final_grades: studentFinalGrades,
-                      },
-                    ];
                   },
-                  [],
-                )
-                // sort alphabetically
-                .sort((a, b) => a.full_name.localeCompare(b.full_name));
+                  {},
+                );
+                return acc;
+              }, {}),
+            );
 
-              return { data, total: data.length, success: true };
-            }}
-            columns={columns}
-            summary={() => {
-              const cells = getAttendanceSummaryCells({
-                dynamicCols,
-                attendanceBySchedule,
-                groupStudentIds,
-                togglingScheduleId,
-                onToggle: handleBulkAttendance,
-              });
+            /* COLS */
+            const attendanceCols = getAttendanceCols({
+              groupAttendanceSchedule: groupAttendanceScheduleRes.data,
+              handleDeleteColumn,
+              scheduleDeletePermission:
+                checkPermission(PERMISSIONS.PCGSchedulesDelete) ||
+                checkPermission(PERMISSIONS.PCGSchedulesDeleteOwn),
+              onAttendanceChange: handleAttendanceChange,
+            });
+            const examsCols = getExamsCols(examsRes.data);
+            const finalGradeCols = getFinalGradesCols(
+              gradeTermsRes.data,
+              subjectGradeScalesRes.data,
+            );
 
-              if (!cells.length) return null;
+            setDynamicCols([
+              attendanceCols,
+              examsCols,
+              finalGradeCols,
+              {
+                title: <FormattedMessage id="weighted_average" />,
+                hideInSearch: true,
+                dataIndex: 'weighted_average',
+                align: 'center',
+                width: 100,
+              },
+              {
+                title: <FormattedMessage id="proposed_grade" />,
+                hideInSearch: true,
+                dataIndex: 'proposed_grade',
+                align: 'center',
+                width: 100,
+              },
+            ]);
 
-              return (
-                <Table.Summary fixed="top">
-                  <Table.Summary.Row>{cells}</Table.Summary.Row>
-                </Table.Summary>
-              );
-            }}
-            headerTitle={
-              <FormattedMessage
-                id="classRegisterTitleWithGroupName"
-                values={{ groupName: selectedGroupName }}
-              />
-            }
-            search={{ layout: 'vertical' }}
-            scroll={{ x: 1500 }}
-            actionRef={actionRef}
-            pagination={{
-              defaultPageSize: TEACHER_SUBJECTS_PAGE_SIZE,
-              onChange: () => actionRef.current?.reload(),
-            }}
-            rowKey="id"
-          />
-        </Spin>
-      </div>
+            const data = studentUserGroupRes.data.users
+              .reduce<ClassRegisterTableItem[]>(
+                (acc, { id, academic_teacher_id, first_name, last_name }) => {
+                  const studentFullName = `${last_name} ${first_name}`;
+
+                  if (
+                    !isGroupStudent(academic_teacher_id, id, finalGradesRes.data) ||
+                    !studentFullName.toLowerCase().includes(full_name.toLowerCase())
+                  )
+                    return acc;
+
+                  const studentAttendances = getStudentAttendances(
+                    groupAttendanceScheduleRes.data,
+                    id,
+                  );
+
+                  const studentExams = getStudentExamsFromExams(examsRes.data, id);
+
+                  const studentFinalGrades = getStudentFinalGrades(finalGradesRes.data, id);
+
+                  const tutorScales =
+                    getScalesBySubjectScaleFormId(
+                      studentFinalGrades?.s_subject_scale_form_id ?? 0,
+                      tutorGradesRes.data.grade_scale ?? [],
+                    ) ?? [];
+
+                  const proposed_grade = getProposedGrade(studentExams, tutorScales);
+
+                  const weighted_average = getWeightedAverage(studentExams);
+
+                  const studentExamResults = getStudentExamResults(studentExams);
+
+                  const finalGrades = getFinalGrades(studentFinalGrades);
+
+                  return [
+                    ...acc,
+                    {
+                      id,
+                      full_name: studentFullName,
+                      ...studentAttendances,
+                      ...studentExamResults,
+                      ...finalGrades,
+                      weighted_average,
+                      proposed_grade,
+                      final_grades: studentFinalGrades,
+                    },
+                  ];
+                },
+                [],
+              )
+              // sort alphabetically
+              .sort((a, b) => a.full_name.localeCompare(b.full_name));
+
+            return { data, total: data.length, success: true };
+          }}
+          columns={columns}
+          summary={() => {
+            const cells = getAttendanceSummaryCells({
+              dynamicCols,
+              attendanceBySchedule,
+              groupStudentIds,
+              togglingScheduleId,
+              onToggle: handleBulkAttendance,
+            });
+
+            if (!cells.length) return null;
+
+            return (
+              <Table.Summary fixed="top">
+                <Table.Summary.Row>{cells}</Table.Summary.Row>
+              </Table.Summary>
+            );
+          }}
+          headerTitle={
+            <FormattedMessage
+              id="classRegisterTitleWithGroupName"
+              values={{ groupName: selectedGroupName }}
+            />
+          }
+          search={{ layout: 'vertical' }}
+          scroll={{ x: 1500 }}
+          actionRef={actionRef}
+          pagination={{
+            defaultPageSize: TEACHER_SUBJECTS_PAGE_SIZE,
+            onChange: () => actionRef.current?.reload(),
+          }}
+          rowKey="id"
+        />
+      </Spin>
     </>
   );
 };

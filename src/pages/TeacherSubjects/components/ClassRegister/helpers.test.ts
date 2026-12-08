@@ -4,15 +4,12 @@ import { AttendanceValue, ExamGradeType } from '../../../../services/escola-lms/
 import {
   buildGroupSearch,
   classRegisterPath,
-  dropUserIdSearch,
   examTitleMessageId,
-  getRowPage,
   getScheduleAttendanceHeaderState,
   isFrozenAttendance,
   isGroupStudent,
   isPercentExam,
   parseGroupId,
-  parseUserId,
   resolveGroupId,
 } from './helpers';
 
@@ -185,48 +182,5 @@ describe('buildGroupSearch', () => {
 describe('classRegisterPath', () => {
   it('links to the Class Register of the given Subject Group', () => {
     expect(classRegisterPath(2155, 42)).toBe('/teacher/subjects/2155/class-register?group_id=42');
-  });
-
-  it('names the Student Record to scroll to when a student is given', () => {
-    expect(classRegisterPath(2155, 42, 7)).toBe(
-      '/teacher/subjects/2155/class-register?group_id=42&user_id=7',
-    );
-  });
-});
-
-describe('parseUserId', () => {
-  it('reads the Student Record to scroll to from the query string', () => {
-    expect(parseUserId('?group_id=10&user_id=7')).toBe(7);
-  });
-
-  it('returns undefined when the param is absent or non-numeric', () => {
-    expect(parseUserId('?group_id=10')).toBeUndefined();
-    expect(parseUserId('?user_id=abc')).toBeUndefined();
-  });
-});
-
-describe('getRowPage', () => {
-  // 5 Student Records sorted as the register shows them, 2 per page: [1,2] [3,4] [5]
-  const rowIds = [11, 12, 13, 14, 15];
-
-  it('returns the 1-based page the Student Record is on', () => {
-    expect(getRowPage(rowIds, 11, 2)).toBe(1);
-    expect(getRowPage(rowIds, 12, 2)).toBe(1);
-    expect(getRowPage(rowIds, 13, 2)).toBe(2);
-    expect(getRowPage(rowIds, 15, 2)).toBe(3);
-  });
-
-  it('returns undefined when the Student Record is not in the register', () => {
-    expect(getRowPage(rowIds, 99, 2)).toBeUndefined();
-  });
-});
-
-describe('dropUserIdSearch', () => {
-  it('removes the Student Record to scroll to and keeps the other params', () => {
-    expect(dropUserIdSearch('?group_id=10&user_id=7&page=2')).toBe('group_id=10&page=2');
-  });
-
-  it('leaves a query string without a Student Record unchanged', () => {
-    expect(dropUserIdSearch('?group_id=10')).toBe('group_id=10');
   });
 });
