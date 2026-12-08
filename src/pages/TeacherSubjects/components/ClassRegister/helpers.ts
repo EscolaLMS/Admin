@@ -55,6 +55,18 @@ export const parseGroupId = (search: string, groupIds: number[]): number | undef
   return groupIds.includes(parsed) ? parsed : undefined;
 };
 
+export const USER_ID_PARAM = 'user_id';
+
+// The Student Record (by student id) the Class Register should scroll to, if any.
+export const parseUserId = (search: string): number | undefined => {
+  const raw = new URLSearchParams(search).get(USER_ID_PARAM);
+  if (!raw) {
+    return undefined;
+  }
+  const parsed = Number(raw);
+  return Number.isNaN(parsed) ? undefined : parsed;
+};
+
 // The group the Class Register should show: the one from the URL when valid,
 // otherwise the first group (undefined when the Semester Subject has no groups).
 export const resolveGroupId = (search: string, groupIds: number[]): number | undefined =>
@@ -67,6 +79,30 @@ export const buildGroupSearch = (currentSearch: string, groupId: number): string
   return params.toString();
 };
 
-// Link to the Class Register of a Student Record's Subject Group.
-export const classRegisterPath = (semesterSubjectId: number, groupId: number): string =>
-  `/teacher/subjects/${semesterSubjectId}/class-register?${GROUP_ID_PARAM}=${groupId}`;
+// Next query string (without leading `?`) with the student to scroll to removed.
+export const dropUserIdSearch = (currentSearch: string): string => {
+  const params = new URLSearchParams(currentSearch);
+  params.delete(USER_ID_PARAM);
+  return params.toString();
+};
+
+// Link to the Class Register of a Student Record's Subject Group; with `userId`
+// the register also scrolls to that student's row.
+export const classRegisterPath = (
+  semesterSubjectId: number,
+  groupId: number,
+  userId?: number,
+): string => {
+  const params = new URLSearchParams({ [GROUP_ID_PARAM]: String(groupId) });
+  if (userId !== undefined) {
+    params.set(USER_ID_PARAM, String(userId));
+  }
+  return `/teacher/subjects/${semesterSubjectId}/class-register?${params.toString()}`;
+};
+
+// 1-based table page holding the row `id`, given the rows in display order;
+// undefined when the row isn't there.
+export const getRowPage = (rowIds: number[], id: number, pageSize: number): number | undefined => {
+  const index = rowIds.indexOf(id);
+  return index === -1 ? undefined : Math.floor(index / pageSize) + 1;
+};
