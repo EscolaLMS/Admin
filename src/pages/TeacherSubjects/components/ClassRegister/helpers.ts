@@ -39,3 +39,34 @@ export const getScheduleAttendanceHeaderState = (
 
   return { allPresent, allEmpty };
 };
+
+// URL <-> selected Subject Group mapping for the Class Register. Side-effect free
+// (no umi `history`) so it's unit-testable; the component does the navigation.
+export const GROUP_ID_PARAM = 'group_id';
+
+// The group id from the query string, but only when it is one of `groupIds`
+// (the Semester Subject's groups); otherwise undefined.
+export const parseGroupId = (search: string, groupIds: number[]): number | undefined => {
+  const raw = new URLSearchParams(search).get(GROUP_ID_PARAM);
+  if (!raw) {
+    return undefined;
+  }
+  const parsed = Number(raw);
+  return groupIds.includes(parsed) ? parsed : undefined;
+};
+
+// The group the Class Register should show: the one from the URL when valid,
+// otherwise the first group (undefined when the Semester Subject has no groups).
+export const resolveGroupId = (search: string, groupIds: number[]): number | undefined =>
+  parseGroupId(search, groupIds) ?? groupIds[0];
+
+// Next query string (without leading `?`) with `group_id` set; other params kept.
+export const buildGroupSearch = (currentSearch: string, groupId: number): string => {
+  const params = new URLSearchParams(currentSearch);
+  params.set(GROUP_ID_PARAM, String(groupId));
+  return params.toString();
+};
+
+// Link to the Class Register of a Student Record's Subject Group.
+export const classRegisterPath = (semesterSubjectId: number, groupId: number): string =>
+  `/teacher/subjects/${semesterSubjectId}/class-register?${GROUP_ID_PARAM}=${groupId}`;

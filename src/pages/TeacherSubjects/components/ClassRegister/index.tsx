@@ -1,7 +1,8 @@
+import type { ProFormInstance } from '@ant-design/pro-form';
 import type { ActionType, ProColumns } from '@ant-design/pro-table';
 import { Button, Modal, Spin, Table, Tooltip, message } from 'antd';
-import React, { useMemo, useRef, useState } from 'react';
-import { FormattedMessage, useIntl } from 'umi';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FormattedMessage, history, useIntl, useLocation, useParams } from 'umi';
 
 import AutoSearchProTable from '@/components/AutoSearchProTable';
 import BookmarkNoteModal from '@/components/BookmarkNoteModal';
@@ -30,7 +31,7 @@ import {
   getWeightedAverage,
 } from '../FinalGradesDetails/utils';
 import { TEACHER_SUBJECTS_PAGE_SIZE } from '../consts';
-import { isFrozenAttendance } from './helpers';
+import { buildGroupSearch, isFrozenAttendance, parseGroupId, resolveGroupId } from './helpers';
 import type { ClassRegisterTableItem } from './types';
 import {
   getAttendanceCols,
@@ -46,8 +47,22 @@ import {
 
 export const ClassRegister: React.FC = () => {
   const { teacherSubjectData, semester_subject_id } = useTeacherSubject();
+  const location = useLocation();
+  const { tab } = useParams<{ tab?: string }>();
+  const groupIds = useMemo(
+    () => (teacherSubjectData?.groups ?? []).map(({ id }) => id),
+    [teacherSubjectData?.groups],
+  );
+  // The tab mounts lazily on first visit, so the URL at mount time is the one
+  // that opened it (e.g. the link from a Student Record on the Students tab).
+  const [initialGroupId] = useState(() => resolveGroupId(location.search, groupIds));
   const [dynamicCols, setDynamicCols] = useState<ProColumns<ClassRegisterTableItem>[]>([]);
-  const [selectedGroupName, setSelectedGroupName] = useState(teacherSubjectData?.groups?.[0]?.name);
+  const [selectedGroupName, setSelectedGroupName] = useState(
+    teacherSubjectData?.groups?.find(({ id }) => id === initialGroupId)?.name,
+  );
+  // Group whose data the table currently shows; undefined until the first load.
+  const [selectedGroupId, setSelectedGroupId] = useState<number>();
+  const formRef = useRef<ProFormInstance>();
   const [userModalData, setUserModalData] = useState<{
     userName: string;
     userId: number;
@@ -128,6 +143,33 @@ export const ClassRegister: React.FC = () => {
     [teacherSubjectData?.groups],
   );
 
+  // Keeps the URL's `group_id` and the shown group in step. The tab stays mounted
+  // after its first visit, so both directions are needed: a navigation that brings
+  // a different group (e.g. a Student Record link) switches the table to it, and
+  // a group picked in the filter (or a tab switch that dropped the param) is
+  // written back to the URL.
+  const isActiveTab = tab === 'class-register';
+  const lastSearchRef = useRef(location.search);
+  useEffect(() => {
+    const searchChanged = lastSearchRef.current !== location.search;
+    lastSearchRef.current = location.search;
+    if (!isActiveTab || selectedGroupId === undefined) return;
+
+    const urlGroupId = parseGroupId(location.search, groupIds);
+    if (searchChanged && urlGroupId !== undefined && urlGroupId !== selectedGroupId) {
+      // A link opens the whole Subject Group, so drop any leftover name search.
+      formRef.current?.setFieldsValue({ group_id: urlGroupId, full_name: undefined });
+      formRef.current?.submit();
+      return;
+    }
+    if (urlGroupId !== selectedGroupId) {
+      history.replace({
+        pathname: location.pathname,
+        search: buildGroupSearch(location.search, selectedGroupId),
+      });
+    }
+  }, [isActiveTab, location.pathname, location.search, selectedGroupId, groupIds]);
+
   const columns: ProColumns<ClassRegisterTableItem>[] = useMemo(
     () => [
       {
@@ -137,7 +179,6 @@ export const ClassRegister: React.FC = () => {
         valueType: 'select',
         fieldProps: {
           options: groupOptions,
-          defaultValue: groupOptions?.[0]?.value,
           allowClear: false,
         },
       },
@@ -197,7 +238,9 @@ export const ClassRegister: React.FC = () => {
         <AutoSearchProTable<ClassRegisterTableItem>
           sticky
           className="table-standalone"
-          request={async ({ group_id = groupOptions[0]?.value, full_name = '' }) => {
+          formRef={formRef}
+          form={{ initialValues: { group_id: initialGroupId } }}
+          request={async ({ group_id = initialGroupId, full_name = '' }) => {
             const finalGradesRes = await fetchGroupFinalGrades([group_id]);
             const selectedGroup = groupOptions.find(({ value }) => value === group_id);
             if (
@@ -250,6 +293,7 @@ export const ClassRegister: React.FC = () => {
               return { data: [], total: 0, success: false };
             }
             setSelectedGroupName(selectedGroup.label);
+            setSelectedGroupId(selectedGroup.value);
 
             /* Group-wide source of truth for the bulk "mark group" summary row:
              the full roster (teacher-filtered, but independent of the name

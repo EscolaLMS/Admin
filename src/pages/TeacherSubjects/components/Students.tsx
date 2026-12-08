@@ -1,12 +1,15 @@
 import { getGroupFinalGrades as fetchGroupFinalGrades } from '@/services/escola-lms/grades';
+import { ReadOutlined } from '@ant-design/icons';
 import { type ProColumns } from '@ant-design/pro-table';
+import { Button, Tooltip } from 'antd';
 import type { DefaultOptionType } from 'antd/lib/select';
 import React, { useMemo } from 'react';
-import { FormattedMessage } from 'umi';
+import { FormattedMessage, Link } from 'umi';
 
 import AutoSearchProTable from '@/components/AutoSearchProTable';
 import { allStudentsAndGroups as fetchAllStudentsAndGroups } from '@/services/escola-lms/student_user_groups';
 import { useTeacherSubject } from '../context';
+import { classRegisterPath } from './ClassRegister/helpers';
 import { CreateTeamsChatButton } from './CreateTeamsChatButton';
 import { TEACHER_SUBJECTS_PAGE_SIZE } from './consts';
 
@@ -87,7 +90,7 @@ const getTableData = (
   }, []);
 
 export const Students: React.FC = () => {
-  const { teacherSubjectData } = useTeacherSubject();
+  const { teacherSubjectData, semester_subject_id } = useTeacherSubject();
 
   const groupOptions = useMemo(
     () => getGroupsOptions(teacherSubjectData?.groups ?? []),
@@ -145,6 +148,29 @@ export const Students: React.FC = () => {
           render: (_n, record) => [
             <CreateTeamsChatButton key="teamsChat" student_id={record.user_id} />,
           ],
+        },
+        {
+          hideInSearch: true,
+          title: <FormattedMessage id="class-register" defaultMessage="Class register" />,
+          dataIndex: 'classRegisterLink',
+          valueType: 'option',
+          render: (_n, record) =>
+            semester_subject_id === null
+              ? []
+              : [
+                  <Link
+                    key="classRegister"
+                    to={classRegisterPath(semester_subject_id, record.group_id)}
+                  >
+                    <Tooltip
+                      title={
+                        <FormattedMessage id="class-register" defaultMessage="Class register" />
+                      }
+                    >
+                      <Button type="primary" icon={<ReadOutlined />} />
+                    </Tooltip>
+                  </Link>,
+                ],
         },
       ]}
     />

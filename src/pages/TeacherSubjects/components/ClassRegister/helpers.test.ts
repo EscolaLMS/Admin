@@ -2,11 +2,15 @@ import { describe, expect, it } from '@jest/globals';
 
 import { AttendanceValue, ExamGradeType } from '../../../../services/escola-lms/enums';
 import {
+  buildGroupSearch,
+  classRegisterPath,
   examTitleMessageId,
   getScheduleAttendanceHeaderState,
   isFrozenAttendance,
   isGroupStudent,
   isPercentExam,
+  parseGroupId,
+  resolveGroupId,
 } from './helpers';
 
 const finalGrade = (userId: number) => ({ user: { id: userId } } as API.FinalGradeItem);
@@ -130,5 +134,53 @@ describe('examTitleMessageId (AW-44)', () => {
 
   it('omits the weight for 0, which the weighted average also skips', () => {
     expect(examTitleMessageId(0)).toBe('examTitleWithoutWeight');
+  });
+});
+
+describe('parseGroupId', () => {
+  const groupIds = [10, 20, 30];
+
+  it('reads a group id that belongs to the Semester Subject', () => {
+    expect(parseGroupId('?group_id=20', groupIds)).toBe(20);
+  });
+
+  it('returns undefined when the param is absent, non-numeric or not a subject group', () => {
+    expect(parseGroupId('', groupIds)).toBeUndefined();
+    expect(parseGroupId('?group_id=abc', groupIds)).toBeUndefined();
+    expect(parseGroupId('?group_id=99', groupIds)).toBeUndefined();
+  });
+});
+
+describe('resolveGroupId', () => {
+  const groupIds = [10, 20, 30];
+
+  it('uses the group from the URL when it belongs to the Semester Subject', () => {
+    expect(resolveGroupId('?group_id=30', groupIds)).toBe(30);
+  });
+
+  it('falls back to the first group when the URL group is absent, invalid or unknown', () => {
+    expect(resolveGroupId('', groupIds)).toBe(10);
+    expect(resolveGroupId('?group_id=abc', groupIds)).toBe(10);
+    expect(resolveGroupId('?group_id=99', groupIds)).toBe(10);
+  });
+
+  it('returns undefined when the Semester Subject has no groups', () => {
+    expect(resolveGroupId('?group_id=10', [])).toBeUndefined();
+  });
+});
+
+describe('buildGroupSearch', () => {
+  it('sets the group id', () => {
+    expect(buildGroupSearch('', 10)).toBe('group_id=10');
+  });
+
+  it('overwrites an existing group id and keeps unrelated params', () => {
+    expect(buildGroupSearch('?page=2&group_id=10', 20)).toBe('page=2&group_id=20');
+  });
+});
+
+describe('classRegisterPath', () => {
+  it('links to the Class Register of the given Subject Group', () => {
+    expect(classRegisterPath(2155, 42)).toBe('/teacher/subjects/2155/class-register?group_id=42');
   });
 });
