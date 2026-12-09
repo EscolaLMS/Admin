@@ -1,36 +1,4 @@
-import type { DefaultOptionType } from 'antd/lib/select';
-
-import { hasClassRegister, isGroupStudent } from '../ClassRegister/helpers';
-import type { StudentRecordRow, StudentsFilters } from './types';
-
-export const getGroupsOptions = (subjectGroups: API.SubjectGroups[]): DefaultOptionType[] =>
-  subjectGroups.map(({ id, name }) => ({
-    label: name,
-    value: id,
-  }));
-
-export const getTableData = (
-  subjectGroups: API.StudentUserGroup[],
-  finalGrades: API.FinalGradeItem[],
-): StudentRecordRow[] =>
-  subjectGroups.flatMap((subjectGroup) => {
-    if (!subjectGroup?.users) return [];
-
-    // A fact about the Subject Group, so work it out once for all its Student Records.
-    const groupHasClassRegister = hasClassRegister(subjectGroup.id, finalGrades);
-
-    return subjectGroup.users
-      .filter((student) => isGroupStudent(student.academic_teacher_id, student.id, finalGrades))
-      .map((student) => ({
-        group_id: subjectGroup.id,
-        group_name: subjectGroup.name,
-        user_id: student.id,
-        first_name: student.first_name,
-        last_name: student.last_name,
-        email: student.email,
-        has_class_register: groupHasClassRegister,
-      }));
-  });
+import type { StudentsFilters } from './types';
 
 const STUDENTS_TEXT_FILTERS = ['first_name', 'last_name', 'email'] as const;
 const STUDENTS_GROUPS_PARAM = 'groups';
