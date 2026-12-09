@@ -9,12 +9,11 @@ import { FormattedMessage, Link, history, useLocation, useParams } from 'umi';
 
 import AutoSearchProTable from '@/components/AutoSearchProTable';
 import { allStudentsAndGroups as fetchAllStudentsAndGroups } from '@/services/escola-lms/student_user_groups';
-import { useTeacherSubject } from '../../context';
-import { classRegisterPath, hasClassRegister } from '../ClassRegister/helpers';
-import { CreateTeamsChatButton } from '../CreateTeamsChatButton';
-import { TEACHER_SUBJECTS_PAGE_SIZE } from '../consts';
-import { buildStudentsSearch, parseStudentsFilters } from './helpers';
-import type { StudentsFilters } from './types';
+import { useTeacherSubject } from '../context';
+import { buildStudentsSearch, parseStudentsFilters, type StudentsFilters } from '../helpers';
+import { classRegisterPath, hasClassRegister } from './ClassRegister/helpers';
+import { CreateTeamsChatButton } from './CreateTeamsChatButton';
+import { TEACHER_SUBJECTS_PAGE_SIZE } from './consts';
 
 interface TableDataProps {
   group_id: number;

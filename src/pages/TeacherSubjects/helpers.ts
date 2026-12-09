@@ -1,6 +1,6 @@
-// URL <-> semester-filter mapping for the Teacher Subjects list. Side-effect free
+// URL <-> filter mappings for the Teacher Subjects pages. Side-effect free
 // (no umi `history`) so it's unit-testable in isolation — see helpers.test.ts.
-// The component performs the actual history.replace with the string these produce.
+// The components perform the actual history.replace with the string these produce.
 export const SEMESTER_ID_PARAM = 'semester_id';
 
 // Returns a number (so it matches the numeric <Select.Option> values)
@@ -25,5 +25,55 @@ export const buildSemesterSearch = (currentSearch: string, semesterId?: number):
   } else {
     params.delete(SEMESTER_ID_PARAM);
   }
+  return params.toString();
+};
+
+export type StudentsFilters = {
+  groups?: number[];
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+};
+
+const STUDENTS_TEXT_FILTERS = ['first_name', 'last_name', 'email'] as const;
+const STUDENTS_GROUPS_PARAM = 'groups';
+
+export const parseStudentsFilters = (search: string, groupIds: number[]): StudentsFilters => {
+  const params = new URLSearchParams(search);
+  const filters: StudentsFilters = {};
+
+  const groups = params
+    .getAll(STUDENTS_GROUPS_PARAM)
+    .map(Number)
+    .filter((id) => groupIds.includes(id));
+  if (groups.length) {
+    filters.groups = groups;
+  }
+
+  STUDENTS_TEXT_FILTERS.forEach((key) => {
+    const value = params.get(key);
+    if (value) {
+      filters[key] = value;
+    }
+  });
+
+  return filters;
+};
+
+export const buildStudentsSearch = (currentSearch: string, filters: StudentsFilters): string => {
+  const params = new URLSearchParams(currentSearch);
+
+  params.delete(STUDENTS_GROUPS_PARAM);
+  (filters.groups ?? []).forEach((id) => params.append(STUDENTS_GROUPS_PARAM, String(id)));
+
+  STUDENTS_TEXT_FILTERS.forEach((key) => {
+    const value = filters[key];
+    if (value) {
+      params.set(key, value);
+    } else {
+      params.delete(key);
+    }
+  });
+
   return params.toString();
 };
