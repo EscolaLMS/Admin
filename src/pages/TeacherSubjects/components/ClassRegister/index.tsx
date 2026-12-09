@@ -148,28 +148,37 @@ export const ClassRegister: React.FC = () => {
 
   // Keeps the URL's `group_id` and the shown group in step. The tab stays mounted
   // after its first visit, so both directions are needed: a navigation that brings
-  // a different group (e.g. a Student Record link) switches the table to it, and
-  // a group picked in the filter (or a tab switch that dropped the param) is
-  // written back to the URL.
+  // a group (e.g. a Student Record link) shows it, and a group picked in the
+  // filter (or a tab switch that dropped the param) is written back to the URL.
   const isActiveTab = tab === 'class-register';
   const lastSearchRef = useRef(location.search);
+  // The search this effect has just written itself, so the change it causes isn't
+  // mistaken for a navigation. It only counts for the very next change.
+  const writtenSearchRef = useRef<string>();
   useEffect(() => {
     const searchChanged = lastSearchRef.current !== location.search;
     lastSearchRef.current = location.search;
+    const ownWrite = location.search.replace(/^\?/, '') === writtenSearchRef.current;
+    if (searchChanged) writtenSearchRef.current = undefined;
     if (!isActiveTab || selectedGroupId === undefined) return;
 
     const urlGroupId = parseGroupId(location.search, groupIds);
-    if (searchChanged && urlGroupId !== undefined && urlGroupId !== selectedGroupId) {
-      // A link opens the whole Subject Group, so drop any leftover name search.
+    const navigated = searchChanged && !ownWrite;
+    if (
+      navigated &&
+      urlGroupId !== undefined &&
+      (urlGroupId !== selectedGroupId || formRef.current?.getFieldValue('full_name'))
+    ) {
+      // A link opens the whole Subject Group, so drop any leftover name search,
+      // also when the link is to the group already shown.
       formRef.current?.setFieldsValue({ group_id: urlGroupId, full_name: undefined });
       formRef.current?.submit();
       return;
     }
     if (urlGroupId !== selectedGroupId) {
-      history.replace({
-        pathname: location.pathname,
-        search: buildGroupSearch(location.search, selectedGroupId),
-      });
+      const search = buildGroupSearch(location.search, selectedGroupId);
+      writtenSearchRef.current = search;
+      history.replace({ pathname: location.pathname, search });
     }
   }, [isActiveTab, location.pathname, location.search, selectedGroupId, groupIds]);
 
