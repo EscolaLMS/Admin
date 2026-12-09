@@ -1,7 +1,7 @@
 import type { DefaultOptionType } from 'antd/lib/select';
 
-import { hasClassRegister } from '../ClassRegister/helpers';
-import type { StudentsFilters, TableDataProps } from './types';
+import { hasClassRegister, isGroupStudent } from '../ClassRegister/helpers';
+import type { StudentRecordRow, StudentsFilters } from './types';
 
 export const getGroupsOptions = (subjectGroups: API.SubjectGroups[]): DefaultOptionType[] =>
   subjectGroups.map(({ id, name }) => ({
@@ -10,35 +10,27 @@ export const getGroupsOptions = (subjectGroups: API.SubjectGroups[]): DefaultOpt
   }));
 
 export const getTableData = (
-  studentUserGroups: API.StudentUserGroup[],
+  subjectGroups: API.StudentUserGroup[],
   finalGrades: API.FinalGradeItem[],
-): TableDataProps[] =>
-  studentUserGroups.reduce<TableDataProps[]>((acc, curr) => {
-    if (!curr?.users) return acc;
+): StudentRecordRow[] =>
+  subjectGroups.flatMap((subjectGroup) => {
+    if (!subjectGroup?.users) return [];
 
     // A fact about the Subject Group, so work it out once for all its Student Records.
-    const groupHasClassRegister = hasClassRegister(curr.id, finalGrades);
-    const userTable = curr.users.reduce<TableDataProps[]>((innerAcc, currentUser) => {
-      const studentInFinalGrades = finalGrades.some((grade) => grade.user.id === currentUser.id);
+    const groupHasClassRegister = hasClassRegister(subjectGroup.id, finalGrades);
 
-      return currentUser.academic_teacher_id !== null && !studentInFinalGrades
-        ? innerAcc
-        : [
-            ...innerAcc,
-            {
-              group_id: curr.id,
-              group_name: curr.name,
-              user_id: currentUser.id,
-              first_name: currentUser.first_name,
-              last_name: currentUser.last_name,
-              email: currentUser.email,
-              has_class_register: groupHasClassRegister,
-            },
-          ];
-    }, []);
-
-    return [...acc, ...userTable];
-  }, []);
+    return subjectGroup.users
+      .filter((student) => isGroupStudent(student.academic_teacher_id, student.id, finalGrades))
+      .map((student) => ({
+        group_id: subjectGroup.id,
+        group_name: subjectGroup.name,
+        user_id: student.id,
+        first_name: student.first_name,
+        last_name: student.last_name,
+        email: student.email,
+        has_class_register: groupHasClassRegister,
+      }));
+  });
 
 const STUDENTS_TEXT_FILTERS = ['first_name', 'last_name', 'email'] as const;
 const STUDENTS_GROUPS_PARAM = 'groups';

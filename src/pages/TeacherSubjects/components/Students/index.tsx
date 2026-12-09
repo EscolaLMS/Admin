@@ -18,16 +18,9 @@ import {
   getTableData,
   parseStudentsFilters,
 } from './helpers';
-import type { StudentsFilters, TableDataProps } from './types';
+import type { StudentRecordRow, StudentsFilters } from './types';
 
-interface TableParams {
-  groups: number[];
-  first_name: string;
-  last_name: string;
-  email: string;
-}
-
-export const TableColumns: ProColumns<TableDataProps>[] = [
+export const TableColumns: ProColumns<StudentRecordRow>[] = [
   {
     title: <FormattedMessage id="ID" defaultMessage="ID" />,
     dataIndex: 'user_id',
@@ -123,7 +116,7 @@ export const Students: React.FC = () => {
   }, [isActiveTab, location.search]);
 
   return (
-    <AutoSearchProTable<TableDataProps, TableParams>
+    <AutoSearchProTable<StudentRecordRow, Required<StudentsFilters>>
       className="table-standalone"
       formRef={formRef}
       manualRequest
