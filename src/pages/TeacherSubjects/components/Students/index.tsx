@@ -3,27 +3,22 @@ import { ReadOutlined } from '@ant-design/icons';
 import type { ProFormInstance } from '@ant-design/pro-form';
 import { type ProColumns } from '@ant-design/pro-table';
 import { Button, Tooltip } from 'antd';
-import type { DefaultOptionType } from 'antd/lib/select';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { FormattedMessage, Link, history, useLocation, useParams } from 'umi';
 
 import AutoSearchProTable from '@/components/AutoSearchProTable';
 import { allStudentsAndGroups as fetchAllStudentsAndGroups } from '@/services/escola-lms/student_user_groups';
-import { useTeacherSubject } from '../context';
-import { buildStudentsSearch, parseStudentsFilters, type StudentsFilters } from '../helpers';
-import { classRegisterPath, hasClassRegister } from './ClassRegister/helpers';
-import { CreateTeamsChatButton } from './CreateTeamsChatButton';
-import { TEACHER_SUBJECTS_PAGE_SIZE } from './consts';
-
-interface TableDataProps {
-  group_id: number;
-  group_name: string;
-  user_id: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  has_class_register: boolean;
-}
+import { useTeacherSubject } from '../../context';
+import { classRegisterPath } from '../ClassRegister/helpers';
+import { CreateTeamsChatButton } from '../CreateTeamsChatButton';
+import { TEACHER_SUBJECTS_PAGE_SIZE } from '../consts';
+import {
+  buildStudentsSearch,
+  getGroupsOptions,
+  getTableData,
+  parseStudentsFilters,
+} from './helpers';
+import type { StudentsFilters, TableDataProps } from './types';
 
 interface TableParams {
   groups: number[];
@@ -57,43 +52,6 @@ export const TableColumns: ProColumns<TableDataProps>[] = [
     hideInSearch: true,
   },
 ];
-
-const getGroupsOptions = (subjectGroups: API.SubjectGroups[]): DefaultOptionType[] =>
-  subjectGroups.map(({ id, name }) => ({
-    label: name,
-    value: id,
-  }));
-
-const getTableData = (
-  studentUserGroups: API.StudentUserGroup[],
-  finalGrades: API.FinalGradeItem[],
-): TableDataProps[] =>
-  studentUserGroups.reduce<TableDataProps[]>((acc, curr) => {
-    if (!curr?.users) return acc;
-
-    // A fact about the Subject Group, so work it out once for all its Student Records.
-    const groupHasClassRegister = hasClassRegister(curr.id, finalGrades);
-    const userTable = curr.users.reduce<TableDataProps[]>((innerAcc, currentUser) => {
-      const studentInFinalGrades = finalGrades.some((grade) => grade.user.id === currentUser.id);
-
-      return currentUser.academic_teacher_id !== null && !studentInFinalGrades
-        ? innerAcc
-        : [
-            ...innerAcc,
-            {
-              group_id: curr.id,
-              group_name: curr.name,
-              user_id: currentUser.id,
-              first_name: currentUser.first_name,
-              last_name: currentUser.last_name,
-              email: currentUser.email,
-              has_class_register: groupHasClassRegister,
-            },
-          ];
-    }, []);
-
-    return [...acc, ...userTable];
-  }, []);
 
 export const Students: React.FC = () => {
   const { teacherSubjectData, semester_subject_id } = useTeacherSubject();
