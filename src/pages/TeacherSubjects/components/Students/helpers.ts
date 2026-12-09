@@ -3,8 +3,6 @@ import type { StudentsFilters } from './types';
 const STUDENTS_TEXT_FILTERS = ['first_name', 'last_name', 'email'] as const;
 const STUDENTS_GROUPS_PARAM = 'groups';
 
-// Reads the Students tab filters from the query string. Groups are kept only
-// when they belong to the Semester Subject (`groupIds`); empty values are dropped.
 export const parseStudentsFilters = (search: string, groupIds: number[]): StudentsFilters => {
   const params = new URLSearchParams(search);
   const filters: StudentsFilters = {};
@@ -27,9 +25,6 @@ export const parseStudentsFilters = (search: string, groupIds: number[]): Studen
   return filters;
 };
 
-// Next query string (without leading `?`) holding exactly the given Students tab
-// filters: set ones are written (one `groups` param per group), cleared ones
-// removed. Other params in `currentSearch` are preserved.
 export const buildStudentsSearch = (currentSearch: string, filters: StudentsFilters): string => {
   const params = new URLSearchParams(currentSearch);
 

@@ -72,7 +72,6 @@ const getTableData = (
   studentUserGroups.reduce<TableDataProps[]>((acc, curr) => {
     if (!curr?.users) return acc;
 
-    // A fact about the Subject Group, so work it out once for all its Student Records.
     const groupHasClassRegister = hasClassRegister(curr.id, finalGrades);
     const userTable = curr.users.reduce<TableDataProps[]>((innerAcc, currentUser) => {
       const studentInFinalGrades = finalGrades.some((grade) => grade.user.id === currentUser.id);
@@ -103,8 +102,7 @@ export const Students: React.FC = () => {
   const { tab } = useParams<{ tab?: string }>();
   const isActiveTab = tab === 'students';
   const formRef = useRef<ProFormInstance>();
-  // Filters of the last search, so the URL can get them back after a tab switch;
-  // undefined until the first search runs.
+  // Undefined until the first search, so nothing is written to the URL before it.
   const appliedFiltersRef = useRef<StudentsFilters>();
 
   const groupOptions = useMemo(
@@ -120,7 +118,6 @@ export const Students: React.FC = () => {
     }
   };
 
-  // Puts the filters into the search form (clearing the others) and searches.
   const searchWith = (filters: StudentsFilters) => {
     formRef.current?.setFieldsValue({
       groups: undefined,
@@ -132,21 +129,13 @@ export const Students: React.FC = () => {
     formRef.current?.submit();
   };
 
-  // The search starts from the filters in the URL. They are put into the form
-  // and submitted here rather than passed as the form's initialValues, so that
-  // Reset still clears the filters (it resets to the initial values). The table
-  // waits for this first submit (manualRequest), so it relies on ProTable having
-  // set formRef by now: its search form does that while mounting, before this
-  // parent effect runs. The tab mounts lazily on first visit, so the URL here is
-  // the one that opened it.
+  // Searched here rather than via initialValues so that Reset still clears the filters.
+  // manualRequest waits for this submit; ProTable sets formRef before this effect runs.
   useEffect(() => {
     searchWith(parseStudentsFilters(location.search, groupIds));
   }, []);
 
-  // Keeps the URL and the applied search in step while the tab stays mounted:
-  // a navigation that brings different filters (a pasted link, Back/Forward)
-  // searches with them; otherwise, e.g. after a tab switch dropped the query
-  // string, the last search is written back to the URL.
+  // A tab switch drops the query string, so the last search is written back.
   const lastSearchRef = useRef(location.search);
   useEffect(() => {
     const searchChanged = lastSearchRef.current !== location.search;

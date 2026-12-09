@@ -60,13 +60,10 @@ export const ClassRegister: React.FC = () => {
     [teacherSubjectData?.groups],
   );
   const groupIds = useMemo(() => groupOptions.map(({ value }) => value), [groupOptions]);
-  // Group whose data the table shows (before the first load: the one it is
-  // loading). The tab mounts lazily on first visit, so the URL at mount time is
-  // the one that opened it (e.g. the link from a Student Record).
   const [selectedGroupId, setSelectedGroupId] = useState(() =>
     resolveGroupId(location.search, groupIds),
   );
-  // Snapshot for the search form's initial value, which must stay fixed after mount.
+  // The form's initial value must stay fixed after mount.
   const initialGroupId = useRef(selectedGroupId).current;
   const selectedGroupName = groupOptions.find(({ value }) => value === selectedGroupId)?.label;
   const [dynamicCols, setDynamicCols] = useState<ProColumns<ClassRegisterTableItem>[]>([]);
@@ -146,14 +143,11 @@ export const ClassRegister: React.FC = () => {
     });
   };
 
-  // Keeps the URL's `group_id` and the shown group in step. The tab stays mounted
-  // after its first visit, so both directions are needed: a navigation that brings
-  // a group (e.g. a Student Record link) shows it, and a group picked in the
-  // filter (or a tab switch that dropped the param) is written back to the URL.
+  // The tab stays mounted, so the URL's group_id is synced both ways: a link brings a group
+  // in, and a group picked in the filter (or a tab switch that dropped it) is written back.
   const isActiveTab = tab === 'class-register';
   const lastSearchRef = useRef(location.search);
-  // The search this effect has just written itself, so the change it causes isn't
-  // mistaken for a navigation. It only counts for the very next change.
+  // Our own replace, so it isn't taken for a navigation. Counts for the next change only.
   const writtenSearchRef = useRef<string>();
   useEffect(() => {
     const searchChanged = lastSearchRef.current !== location.search;
@@ -169,8 +163,7 @@ export const ClassRegister: React.FC = () => {
       urlGroupId !== undefined &&
       (urlGroupId !== selectedGroupId || formRef.current?.getFieldValue('full_name'))
     ) {
-      // A link opens the whole Subject Group, so drop any leftover name search,
-      // also when the link is to the group already shown.
+      // A link clears any name search, even for the group already shown.
       formRef.current?.setFieldsValue({ group_id: urlGroupId, full_name: undefined });
       formRef.current?.submit();
       return;
