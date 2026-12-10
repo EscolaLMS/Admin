@@ -39,3 +39,31 @@ export const getScheduleAttendanceHeaderState = (
 
   return { allPresent, allEmpty };
 };
+
+export const GROUP_ID_PARAM = 'group_id';
+
+export const parseGroupId = (search: string, groupIds: number[]): number | undefined => {
+  const raw = new URLSearchParams(search).get(GROUP_ID_PARAM);
+  if (!raw) {
+    return undefined;
+  }
+  const parsed = Number(raw);
+  return groupIds.includes(parsed) ? parsed : undefined;
+};
+
+export const resolveGroupId = (search: string, groupIds: number[]): number | undefined =>
+  parseGroupId(search, groupIds) ?? groupIds[0];
+
+export const buildGroupSearch = (currentSearch: string, groupId: number): string => {
+  const params = new URLSearchParams(currentSearch);
+  params.set(GROUP_ID_PARAM, String(groupId));
+  return params.toString();
+};
+
+export const classRegisterPath = (semesterSubjectId: number, groupId: number): string =>
+  `/teacher/subjects/${semesterSubjectId}/class-register?${GROUP_ID_PARAM}=${groupId}`;
+
+// The register takes the tutor and grade scale from final-grade rows,
+// so a Subject Group without them has no Class Register.
+export const hasClassRegister = (groupId: number, finalGrades: API.FinalGradeItem[]): boolean =>
+  finalGrades.some((finalGrade) => finalGrade.group_id === groupId);

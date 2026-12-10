@@ -865,6 +865,7 @@ export default {
   proposed_grade: 'Proposed grade',
   weighted_average: 'Weighted average',
   groupDataMissing: 'Missing data for group {group_name}',
+  classRegisterUnavailable: 'This group has no class register (no final grades)',
   file_downloaded: 'File downloaded',
   file_downloaded_error: "Can't download file",
   present: 'Present',

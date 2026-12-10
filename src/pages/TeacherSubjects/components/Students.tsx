@@ -1,12 +1,17 @@
 import { getGroupFinalGrades as fetchGroupFinalGrades } from '@/services/escola-lms/grades';
+import { ReadOutlined } from '@ant-design/icons';
+import type { ProFormInstance } from '@ant-design/pro-form';
 import { type ProColumns } from '@ant-design/pro-table';
+import { Button, Tooltip } from 'antd';
 import type { DefaultOptionType } from 'antd/lib/select';
-import React, { useMemo } from 'react';
-import { FormattedMessage } from 'umi';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { FormattedMessage, Link, history, useLocation, useParams } from 'umi';
 
 import AutoSearchProTable from '@/components/AutoSearchProTable';
 import { allStudentsAndGroups as fetchAllStudentsAndGroups } from '@/services/escola-lms/student_user_groups';
 import { useTeacherSubject } from '../context';
+import { buildStudentsSearch, parseStudentsFilters, type StudentsFilters } from '../helpers';
+import { classRegisterPath, hasClassRegister } from './ClassRegister/helpers';
 import { CreateTeamsChatButton } from './CreateTeamsChatButton';
 import { TEACHER_SUBJECTS_PAGE_SIZE } from './consts';
 
@@ -17,6 +22,7 @@ interface TableDataProps {
   first_name: string;
   last_name: string;
   email: string;
+  has_class_register: boolean;
 }
 
 interface TableParams {
@@ -65,6 +71,7 @@ const getTableData = (
   studentUserGroups.reduce<TableDataProps[]>((acc, curr) => {
     if (!curr?.users) return acc;
 
+    const groupHasClassRegister = hasClassRegister(curr.id, finalGrades);
     const userTable = curr.users.reduce<TableDataProps[]>((innerAcc, currentUser) => {
       const studentInFinalGrades = finalGrades.some((grade) => grade.user.id === currentUser.id);
 
@@ -79,6 +86,7 @@ const getTableData = (
               first_name: currentUser.first_name,
               last_name: currentUser.last_name,
               email: currentUser.email,
+              has_class_register: groupHasClassRegister,
             },
           ];
     }, []);
@@ -87,20 +95,77 @@ const getTableData = (
   }, []);
 
 export const Students: React.FC = () => {
-  const { teacherSubjectData } = useTeacherSubject();
+  const { teacherSubjectData, semester_subject_id } = useTeacherSubject();
+
+  const location = useLocation();
+  const { tab } = useParams<{ tab?: string }>();
+  const isActiveTab = tab === 'students';
+  const formRef = useRef<ProFormInstance>();
+  // Undefined until the first search, so nothing is written to the URL before it.
+  const appliedFiltersRef = useRef<StudentsFilters>();
 
   const groupOptions = useMemo(
     () => getGroupsOptions(teacherSubjectData?.groups ?? []),
     [teacherSubjectData?.groups],
   );
+  const groupIds = useMemo(() => groupOptions.map(({ value }) => Number(value)), [groupOptions]);
+
+  const writeFiltersToUrl = (filters: StudentsFilters) => {
+    const search = buildStudentsSearch(history.location.search, filters);
+    if (search !== history.location.search.replace(/^\?/, '')) {
+      history.replace({ pathname: history.location.pathname, search });
+    }
+  };
+
+  const searchWith = (filters: StudentsFilters) => {
+    formRef.current?.setFieldsValue({
+      groups: undefined,
+      first_name: undefined,
+      last_name: undefined,
+      email: undefined,
+      ...filters,
+    });
+    formRef.current?.submit();
+  };
+
+  // Searched here rather than via initialValues so that Reset still clears the filters.
+  // manualRequest waits for this submit; ProTable sets formRef before this effect runs.
+  useEffect(() => {
+    searchWith(parseStudentsFilters(location.search, groupIds));
+  }, []);
+
+  // A tab switch drops the query string, so the last search is written back.
+  const lastSearchRef = useRef(location.search);
+  useEffect(() => {
+    const searchChanged = lastSearchRef.current !== location.search;
+    lastSearchRef.current = location.search;
+    const applied = appliedFiltersRef.current;
+    if (!isActiveTab || !applied) return;
+
+    const urlFilters = parseStudentsFilters(location.search, groupIds);
+    const urlHasFilters = buildStudentsSearch('', urlFilters) !== '';
+    const differsFromApplied =
+      buildStudentsSearch('', urlFilters) !== buildStudentsSearch('', applied);
+    if (searchChanged && urlHasFilters && differsFromApplied) {
+      searchWith(urlFilters);
+      return;
+    }
+    writeFiltersToUrl(applied);
+  }, [isActiveTab, location.search]);
 
   return (
     <AutoSearchProTable<TableDataProps, TableParams>
       className="table-standalone"
+      formRef={formRef}
+      manualRequest
       rowKey={(record) => `${record.group_id}-${record.user_id}`}
       search={{ layout: 'vertical' }}
       pagination={{ defaultPageSize: TEACHER_SUBJECTS_PAGE_SIZE }}
       request={async ({ groups, first_name = '', last_name = '', email = '' }) => {
+        const filters = { groups, first_name, last_name, email };
+        appliedFiltersRef.current = filters;
+        if (isActiveTab) writeFiltersToUrl(filters);
+
         const response = await fetchAllStudentsAndGroups({
           parent_id: teacherSubjectData?.group_id,
           id: groups,
@@ -145,6 +210,48 @@ export const Students: React.FC = () => {
           render: (_n, record) => [
             <CreateTeamsChatButton key="teamsChat" student_id={record.user_id} />,
           ],
+        },
+        {
+          hideInSearch: true,
+          title: <FormattedMessage id="class-register" defaultMessage="Class register" />,
+          dataIndex: 'classRegisterLink',
+          valueType: 'option',
+          render: (_n, record) => {
+            if (semester_subject_id === null) return [];
+            const button = (
+              <Tooltip
+                title={
+                  record.has_class_register ? (
+                    <FormattedMessage id="class-register" defaultMessage="Class register" />
+                  ) : (
+                    <FormattedMessage
+                      id="classRegisterUnavailable"
+                      defaultMessage="This group has no class register (no final grades)"
+                    />
+                  )
+                }
+              >
+                <Button
+                  type="primary"
+                  icon={<ReadOutlined />}
+                  disabled={!record.has_class_register}
+                />
+              </Tooltip>
+            );
+            // Only an enabled button links: a disabled one inside a Link would still navigate.
+            return [
+              record.has_class_register ? (
+                <Link
+                  key="classRegister"
+                  to={classRegisterPath(semester_subject_id, record.group_id)}
+                >
+                  {button}
+                </Link>
+              ) : (
+                <React.Fragment key="classRegister">{button}</React.Fragment>
+              ),
+            ];
+          },
         },
       ]}
     />

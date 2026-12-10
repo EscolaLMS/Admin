@@ -65,7 +65,11 @@
     "@ant-design/pro-layout": "7.17.19",
     "@ant-design/pro-provider": "2.13.5",
     "@ant-design/pro-skeleton": "2.1.10",
-    "@ant-design/pro-descriptions": "2.5.32"
+    "@ant-design/pro-descriptions": "2.5.32",
+    "markdown-it": "^14.0.0"
+  },
+  "overrides": {
+    "markdown-it": "^14.0.0"
   },
   "dependencies": {
     "@ant-design/icons": "^4.8.1",
