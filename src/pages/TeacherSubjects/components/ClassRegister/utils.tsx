@@ -1,7 +1,9 @@
 import AttendanceCheckbox from '@/components/AttendanceCheckbox';
+import { DATETIME_FORMAT } from '@/consts/dates';
 import { DeleteOutlined } from '@ant-design/icons';
 import type { ProColumns } from '@ant-design/pro-table';
 import { Checkbox, Space, Table, Tooltip } from 'antd';
+import { format } from 'date-fns';
 import React from 'react';
 import { FormattedMessage } from 'umi';
 import { ExamGradeInput } from '../ExamGradeInput';
@@ -16,12 +18,7 @@ import type {
 
 /* Attendance */
 
-import {
-  examTitleMessageId,
-  formatSessionColumnTitle,
-  getScheduleAttendanceHeaderState,
-  isPercentExam,
-} from './helpers';
+import { examTitleMessageId, getScheduleAttendanceHeaderState, isPercentExam } from './helpers';
 
 export { isGroupStudent } from './helpers';
 
@@ -44,12 +41,12 @@ export const getAttendanceCols = ({
       {
         title: (
           <Space>
-            {formatSessionColumnTitle(curr.date_from)}
+            {format(new Date(curr.date_from), DATETIME_FORMAT)}
             {scheduleDeletePermission && curr.is_outdated && (
               <DeleteOutlined
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleDeleteColumn(curr.id, formatSessionColumnTitle(curr.date_from));
+                  handleDeleteColumn(curr.id, format(new Date(curr.date_from), DATETIME_FORMAT));
                 }}
               />
             )}
