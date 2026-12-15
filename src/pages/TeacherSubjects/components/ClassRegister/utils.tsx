@@ -57,7 +57,7 @@ export const getAttendanceCols = ({
         ),
         dataIndex: `attendance-${curr.id}`,
         hideInSearch: true,
-        width: 140,
+        width: 180,
         align: 'center',
         render: (_, record) => (
           <AttendanceCheckbox
