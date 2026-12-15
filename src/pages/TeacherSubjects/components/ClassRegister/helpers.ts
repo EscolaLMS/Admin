@@ -1,3 +1,6 @@
+import { format } from 'date-fns';
+
+import { DATETIME_FORMAT } from '../../../../consts/dates';
 import { AttendanceValue, ExamGradeType } from '../../../../services/escola-lms/enums';
 
 export const isGroupStudent = (
@@ -14,6 +17,10 @@ const NON_PERCENT_EXAM_TYPES: readonly ExamGradeType[] = [
 
 export const isPercentExam = (type: ExamGradeType): boolean =>
   !NON_PERCENT_EXAM_TYPES.includes(type);
+
+// A Subject Group can have two Class Sessions on one day, so the time tells their columns apart.
+export const formatSessionColumnTitle = (dateFrom: Date | string): string =>
+  format(new Date(dateFrom), DATETIME_FORMAT);
 
 export const examTitleMessageId = (weight: number | null | undefined): string =>
   weight ? 'examTitleWithWeight' : 'examTitleWithoutWeight';

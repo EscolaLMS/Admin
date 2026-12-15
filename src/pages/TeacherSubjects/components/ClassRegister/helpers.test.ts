@@ -5,6 +5,7 @@ import {
   buildGroupSearch,
   classRegisterPath,
   examTitleMessageId,
+  formatSessionColumnTitle,
   getScheduleAttendanceHeaderState,
   hasClassRegister,
   isFrozenAttendance,
@@ -196,5 +197,19 @@ describe('hasClassRegister', () => {
   it('is false when the Subject Group has none (e.g. a consultations group)', () => {
     expect(hasClassRegister(10, [finalGradeRow(20)])).toBe(false);
     expect(hasClassRegister(10, [])).toBe(false);
+  });
+});
+
+describe('formatSessionColumnTitle', () => {
+  it('shows the date with the time', () => {
+    expect(formatSessionColumnTitle('2026-10-07T07:45:00.000000Z')).toMatch(
+      /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
+    );
+  });
+
+  it('tells apart two Class Sessions on the same day', () => {
+    expect(formatSessionColumnTitle('2026-10-07T07:45:00.000000Z')).not.toBe(
+      formatSessionColumnTitle('2026-10-07T10:00:00.000000Z'),
+    );
   });
 });
