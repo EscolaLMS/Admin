@@ -1,5 +1,5 @@
 import AttendanceCheckbox from '@/components/AttendanceCheckbox';
-import { DAY_FORMAT } from '@/consts/dates';
+import { DATETIME_FORMAT } from '@/consts/dates';
 import { DeleteOutlined } from '@ant-design/icons';
 import type { ProColumns } from '@ant-design/pro-table';
 import { Checkbox, Space, Table, Tooltip } from 'antd';
@@ -41,12 +41,12 @@ export const getAttendanceCols = ({
       {
         title: (
           <Space>
-            {format(new Date(curr.date_from), DAY_FORMAT)}
+            {format(new Date(curr.date_from), DATETIME_FORMAT)}
             {scheduleDeletePermission && curr.is_outdated && (
               <DeleteOutlined
                 onClick={(e) => {
                   e.stopPropagation();
-                  handleDeleteColumn(curr.id, format(new Date(curr.date_from), DAY_FORMAT));
+                  handleDeleteColumn(curr.id, format(new Date(curr.date_from), DATETIME_FORMAT));
                 }}
               />
             )}
@@ -54,7 +54,7 @@ export const getAttendanceCols = ({
         ),
         dataIndex: `attendance-${curr.id}`,
         hideInSearch: true,
-        width: 100,
+        width: 180,
         align: 'center',
         render: (_, record) => (
           <AttendanceCheckbox
