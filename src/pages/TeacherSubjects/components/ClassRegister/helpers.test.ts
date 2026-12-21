@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { AttendanceValue, ExamGradeType } from '../../../../services/escola-lms/enums';
+import { AttendanceValue } from '../../../../services/escola-lms/enums';
 import {
   buildGroupSearch,
   classRegisterPath,
@@ -9,7 +9,6 @@ import {
   hasClassRegister,
   isFrozenAttendance,
   isGroupStudent,
-  isPercentExam,
   parseGroupId,
   resolveGroupId,
 } from './helpers';
@@ -95,29 +94,6 @@ describe('getScheduleAttendanceHeaderState', () => {
 
   it('is empty when the group roster is empty', () => {
     expect(state({}, [])).toEqual({ allPresent: false, allEmpty: true });
-  });
-});
-
-describe('isPercentExam', () => {
-  it('treats the manual-grade and pass/fail types as non-percent', () => {
-    expect(isPercentExam(ExamGradeType.ManualGrades)).toBe(false);
-    expect(isPercentExam(ExamGradeType.ManualPass)).toBe(false);
-  });
-
-  it('treats every other type as a 0-100 percentage', () => {
-    expect(isPercentExam(ExamGradeType.Manual)).toBe(true);
-    expect(isPercentExam(ExamGradeType.TeamsForms)).toBe(true);
-    expect(isPercentExam(ExamGradeType.TeamsLecture)).toBe(true);
-    expect(isPercentExam(ExamGradeType.TestPortal)).toBe(true);
-  });
-
-  it('treats the generated quiz/project types as percent, so their grade renders read-only', () => {
-    expect(isPercentExam(ExamGradeType.Quiz)).toBe(true);
-    expect(isPercentExam(ExamGradeType.Project)).toBe(true);
-  });
-
-  it('defaults an unknown type to percent, matching ExamGradeInput’s default branch', () => {
-    expect(isPercentExam('some_new_backend_type' as ExamGradeType)).toBe(true);
   });
 });
 

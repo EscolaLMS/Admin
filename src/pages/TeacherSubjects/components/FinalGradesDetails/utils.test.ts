@@ -4,6 +4,7 @@ import { ExamGradeType } from '../../../../services/escola-lms/enums';
 import type { StudentExam } from './types';
 import {
   buildGradeRows,
+  formatExamResult,
   formatPercent,
   formatWeightPercent,
   getGradeDisplay,
@@ -12,6 +13,7 @@ import {
   getWeightedAverage,
   getWeightedAverageValue,
   isGeneratedExam,
+  isPercentExam,
   mergeExpandedKeys,
 } from './utils';
 
@@ -38,7 +40,6 @@ describe('getWeightedAverageValue', () => {
 
 describe('getGradeWeightedAverageValue', () => {
   it('weights the backend grades by exam weight', () => {
-
     expect(getGradeWeightedAverageValue([gradeExam(2, '5'), gradeExam(1, '2')])).toBe(4);
   });
 
@@ -374,5 +375,56 @@ describe('mergeExpandedKeys', () => {
     expect(mergeExpandedKeys(['course-9'], ['course-1'], new Set(['course-9']))).toEqual([
       'course-1',
     ]);
+  });
+});
+
+describe('isPercentExam', () => {
+  it('treats the manual-grade and pass/fail types as non-percent', () => {
+    expect(isPercentExam(ExamGradeType.ManualGrades)).toBe(false);
+    expect(isPercentExam(ExamGradeType.ManualPass)).toBe(false);
+  });
+
+  it('treats every other type as a 0-100 percentage', () => {
+    expect(isPercentExam(ExamGradeType.Manual)).toBe(true);
+    expect(isPercentExam(ExamGradeType.TeamsForms)).toBe(true);
+    expect(isPercentExam(ExamGradeType.TeamsLecture)).toBe(true);
+    expect(isPercentExam(ExamGradeType.TestPortal)).toBe(true);
+  });
+
+  it('treats the generated quiz/project types as percent, so their grade renders read-only', () => {
+    expect(isPercentExam(ExamGradeType.Quiz)).toBe(true);
+    expect(isPercentExam(ExamGradeType.Project)).toBe(true);
+  });
+
+  it('defaults an unknown type to percent, matching ExamGradeInput’s default branch', () => {
+    expect(isPercentExam('some_new_backend_type' as ExamGradeType)).toBe(true);
+  });
+});
+
+describe('formatExamResult', () => {
+  const examResult = (result: API.ExamResult['result']) =>
+    ({ result, grade: '5' } as API.ExamResult);
+
+  it('shows the result as a percentage, not the grade', () => {
+    expect(formatExamResult(examResult(78))).toBe('78%');
+  });
+
+  it('shows a dash when the student has no result', () => {
+    expect(formatExamResult(undefined)).toBe('-');
+    expect(formatExamResult(examResult(null))).toBe('-');
+    expect(formatExamResult(examResult(''))).toBe('-');
+  });
+
+  it('keeps a zero result', () => {
+    expect(formatExamResult(examResult(0))).toBe('0%');
+  });
+
+  it('accepts a numeric string from the API', () => {
+    expect(formatExamResult(examResult('78.5'))).toBe('78.5%');
+  });
+
+  it('shows a dash for a blank or non-numeric result instead of a bogus percentage', () => {
+    expect(formatExamResult(examResult('  '))).toBe('-');
+    expect(formatExamResult(examResult('zal'))).toBe('-');
   });
 });

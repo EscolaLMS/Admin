@@ -1,4 +1,4 @@
-import { AttendanceValue, ExamGradeType } from '../../../../services/escola-lms/enums';
+import { AttendanceValue } from '../../../../services/escola-lms/enums';
 
 export const isGroupStudent = (
   academicTeacherId: number | null,
@@ -6,14 +6,6 @@ export const isGroupStudent = (
   finalGrades: API.FinalGradeItem[],
 ): boolean =>
   academicTeacherId === null || finalGrades.some((teacher) => teacher.user.id === studentId);
-
-const NON_PERCENT_EXAM_TYPES: readonly ExamGradeType[] = [
-  ExamGradeType.ManualPass,
-  ExamGradeType.ManualGrades,
-];
-
-export const isPercentExam = (type: ExamGradeType): boolean =>
-  !NON_PERCENT_EXAM_TYPES.includes(type);
 
 export const examTitleMessageId = (weight: number | null | undefined): string =>
   weight ? 'examTitleWithWeight' : 'examTitleWithoutWeight';

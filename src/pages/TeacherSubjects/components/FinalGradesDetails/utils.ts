@@ -13,6 +13,14 @@ const GENERATED_EXAM_TYPES: readonly ExamGradeType[] = [ExamGradeType.Quiz, Exam
 export const isGeneratedExam = (type: ExamGradeType): boolean =>
   GENERATED_EXAM_TYPES.includes(type);
 
+const NON_PERCENT_EXAM_TYPES: readonly ExamGradeType[] = [
+  ExamGradeType.ManualPass,
+  ExamGradeType.ManualGrades,
+];
+
+export const isPercentExam = (type: ExamGradeType): boolean =>
+  !NON_PERCENT_EXAM_TYPES.includes(type);
+
 export const getStudentExamsFromExams = (exams: API.Exam[], student_id: number): StudentExam[] =>
   exams.reduce<StudentExam[]>((acc, { results, ...exam }) => {
     const result = results.find((examResult) => examResult.user_id === student_id);
@@ -93,6 +101,14 @@ export const getProposedGrade = (
 
 export const formatPercent = (value: number | null | undefined): string =>
   value === null || value === undefined || !Number.isFinite(value) ? '-' : `${value}%`;
+
+/** An exam result is a 0-100 percentage; the API may send it as a number or a numeric string. */
+export const formatExamResult = (examResult: API.ExamResult | undefined): string => {
+  const result = examResult?.result;
+  if (result === null || result === undefined || String(result).trim() === '') return '-';
+
+  return formatPercent(Number(result));
+};
 
 export const formatWeightPercent = (weight: number | null | undefined): string =>
   weight == null ? '' : `${weight}%`;
