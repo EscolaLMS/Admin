@@ -23,7 +23,13 @@ import {
   useUserCoursesStats,
 } from './hooks';
 import type { StudentExam } from './types';
-import { formatWeightPercent, getProposedGrade, getWeightedAverage } from './utils';
+import {
+  formatExamResult,
+  formatWeightPercent,
+  getProposedGrade,
+  getWeightedAverage,
+  isPercentExam,
+} from './utils';
 
 interface Props {
   user_id: number;
@@ -79,7 +85,8 @@ const studentExamsColumns: ProColumns<StudentExam>[] = [
   {
     title: <FormattedMessage id="grade" />,
     dataIndex: 'result',
-    render: (_n, row) => row.result.grade ?? '-',
+    render: (_n, row) =>
+      isPercentExam(row.type) ? formatExamResult(row.result) : row.result.grade ?? '-',
   },
 ];
 

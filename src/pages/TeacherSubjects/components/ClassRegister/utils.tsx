@@ -9,6 +9,7 @@ import { FormattedMessage } from 'umi';
 import { ExamGradeInput } from '../ExamGradeInput';
 import { FinalGradeSelect } from '../FinalGradeSelect';
 import type { StudentExam } from '../FinalGradesDetails/types';
+import { formatExamResult, isPercentExam } from '../FinalGradesDetails/utils';
 import type {
   ClassRegisterTableItem,
   ClassRegisterTableItemAttendance,
@@ -18,7 +19,7 @@ import type {
 
 /* Attendance */
 
-import { examTitleMessageId, getScheduleAttendanceHeaderState, isPercentExam } from './helpers';
+import { examTitleMessageId, getScheduleAttendanceHeaderState } from './helpers';
 
 export { isGroupStudent } from './helpers';
 
@@ -192,7 +193,7 @@ export const getExamsCols = (exams: API.Exam[]): ProColumns<ClassRegisterTableIt
         render: (_n, record) => {
           const examResult = record?.[`exam-${exam.id}`];
           return isPercentExam(exam.type) ? (
-            examResult?.grade ?? '-'
+            formatExamResult(examResult)
           ) : (
             <ExamGradeInput
               type={exam.type}
